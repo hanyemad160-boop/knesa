@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>المسابقات الكنسية التفاعلية - كنيسة الشهيد العظيم مارمينا بالفرافرة</title>
+
+  <!-- Fonts & Icons & Tailwind -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Realtime Sync, Audio & Confetti -->
+  <script src="https://unpkg.com/mqtt@5.3.5/dist/mqtt.min.js"></script>
+  <script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root {
+      --bg-gradient-1: #1e1b4b;
+      --bg-gradient-2: #311042;
+      --accent-gold: #f59e0b;
+      --accent-main: #8b5cf6;
+      --bg-overlay-opacity: 0.78;
+      --font-scale: 1;
+    }
+
+    body.theme-purple {
+      --bg-gradient-1: #1e1b4b;
+      --bg-gradient-2: #311042;
+      --accent-gold: #f59e0b;
+      --accent-main: #8b5cf6;
+    }
+
+    body.theme-royal {
+      --bg-gradient-1: #0f172a;
+      --bg-gradient-2: #1e3a8a;
+      --accent-gold: #fbbf24;
+      --accent-main: #3b82f6;
+    }
+
+    body.theme-emerald {
+      --bg-gradient-1: #06281e;
+      --bg-gradient-2: #064e3b;
+      --accent-gold: #facc15;
+      --accent-main: #10b981;
+    }
+
+    body.theme-pro {
+      --bg-gradient-1: #18181b;
+      --bg-gradient-2: #27272a;
+      --accent-gold: #eab308;
+      --accent-main: #f97316;
+    }
+
+    html {
+      font-size: calc(16px * var(--font-scale));
+    }
+
+    body {
+      font-family: 'Cairo', 'Tajawal', sans-serif;
+      background: linear-gradient(135deg, var(--bg-gradient-1), var(--bg-gradient-2));
+      color: #ffffff;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    #churchBgLayer {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      z-index: -2;
+      transition: opacity 0.25s ease;
+    }
+
+    #churchBgOverlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, var(--bg-gradient-1), var(--bg-gradient-2));
+      opacity: var(--bg-overlay-opacity);
+      z-index: -1;
+      transition: opacity 0.25s ease;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .opt-card-0 { background: linear-gradient(135deg, #e11d48, #be123c); box-shadow: 0 6px 0 #881337; }
+    .opt-card-1 { background: linear-gradient(135deg, #2563eb, #1d4ed8); box-shadow: 0 6px 0 #1e3a8a; }
+    .opt-card-2 { background: linear-gradient(135deg, #d97706, #b45309); box-shadow: 0 6px 0 #78350f; }
+    .opt-card-3 { background: linear-gradient(135deg, #059669, #047857); box-shadow: 0 6px 0 #064e3b; }
+
+    .opt-btn:active {
+      transform: translateY(4px);
+    }
+
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(245, 158, 11, 0.6);
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 999px;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+  </style>
+</head>
+<body class="theme-purple">
+  <div id="churchBgLayer"></div>
+  <div id="churchBgOverlay"></div>
+
+  <!-- Top Utility Bar -->
+  <header class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-black/25 backdrop-blur-md sticky top-0 z-40">
+    <div class="flex items-center gap-3">
+      <img id="headerSaintImg" src="" alt="القديس مارمينا" class="w-11 h-11 rounded-full object-cover border-2 border-amber-400 shadow" />
+      <img id="headerLogoImg" src="" alt="شعار" class="w-10 h-10 rounded-xl object-contain bg-white/10 p-1 hidden" />
+      <div>
+        <div id="headerChurchName" class="text-sm md:text-base font-extrabold text-amber-300">كنيسة الشهيد العظيم مارمينا بالفرافرة</div>
+        <div id="headerQuizTitle" class="text-xs text-slate-200">المسابقات الكنسية التفاعلية</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span id="connStatusBadge" class="text-xs px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 font-bold">
+        <i class="fa-solid fa-circle-notch fa-spin ml-1"></i> جاري الاتصال
+      </span>
+      <button onclick="toggleSound()" id="soundToggleBtn" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold transition" title="تشغيل/كتم الصوت">
+        <i class="fa-solid fa-volume-high"></i>
+      </button>
+      <button onclick="openExitModal()" class="px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-sm font-bold transition">
+        <i class="fa-solid fa-right-from-bracket ml-1"></i> خروج
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6">
+
+    <!-- ================= 1. HOST AUTH GATE (6-DIGIT PIN: 060509) ================= -->
+    <section id="hostPinView" class="hidden max-w-md mx-auto mt-10 glass-card rounded-3xl p-7 text-center">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-3xl text-amber-300">
+        <i class="fa-solid fa-shield-halved"></i>
+      </div>
+      <h1 class="text-2xl font-black mb-2">دخول المانيجر (Host)</h1>
+      <p class="text-sm text-slate-300 mb-6">أدخل الكود السري المكون من 6 أرقام للوصول إلى شاشة العرض ولوحة التحكم الكاملة</p>
+
+      <input
+        id="hostPinInput"
+        type="password"
+        inputmode="numeric"
+        maxlength="6"
+        placeholder="••••••"
+        onkeydown="if(event.key==='Enter') verifyHostPin()"
+        class="w-full text-center tracking-[0.6em] text-2xl font-black px-4 py-3.5 rounded-2xl bg-black/40 border border-white/20 focus:border-amber-400 outline-none mb-4"
+      />
+
+      <button onclick="verifyHostPin()" class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-lg transition shadow-lg">
+        تأكيد الدخول
+      </button>
+      <p id="hostPinError" class="text-rose-400 text-sm font-bold mt-3 hidden">الكود غير صحيح. يرجى إدخال الكود المكون من 6 أرقام.</p>
+    </section>
+
+    <!-- ================= 2. LEADER VIEW (DEFAULT FOR PLAYERS) ================= -->
+    <section id="leaderView" class="max-w-xl mx-auto">
+      <!-- Join Form -->
+      <div id="leaderJoinBox" class="glass-card rounded-3xl p-6 md:p-8">
+        <div class="text-center mb-6">
+          <img id="leaderSaintImg" src="" alt="القديس مارمينا" class="w-20 h-20 rounded-full object-cover mx-auto mb-3 border-2 border-amber-400 shadow-lg" />
+          <h1 class="text-2xl md:text-3xl font-black">دخول قائد الفريق</h1>
+          <p id="leaderVerseText" class="text-xs md:text-sm text-amber-200/90 mt-1"></p>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-bold mb-1.5">كود الغرفة (4 أرقام)</label>
+            <input id="joinRoomCode" type="text" inputmode="numeric" maxlength="4" placeholder="مثال: 1234"
+              class="w-full text-center tracking-[0.4em] text-2xl font-black px-4 py-3 rounded-2xl bg-black/35 border border-white/15 focus:border-amber-400 outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold mb-1.5">اسم الفريق / الجروب</label>
+            <input id="joinTeamName" type="text" maxlength="30" placeholder="مثال: فريق الملائكة"
+              class="w-full px-4 py-3 rounded-2xl bg-black/35 border border-white/15 focus:border-amber-400 outline-none font-bold" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold mb-2">اختر رمز الفريق</label>
+            <div id="avatarPicker" class="grid grid-cols-5 gap-2">
+              <button type="button" data-avatar="✝️" onclick="selectAvatar('✝️')" class="avatar-btn py-2.5 rounded-2xl text-2xl bg-white/10 border-2 border-amber-400">✝️</button>
+              <button type="button" data-avatar="🦁" onclick="selectAvatar('🦁')" class="avatar-btn py-2.5 rounded-2xl text-2xl bg-white/10 border-2 border-transparent">🦁</button>
+              <button type="button" data-avatar="🦅" onclick="selectAvatar('🦅')" class="avatar-btn py-2.5 rounded-2xl text-2xl bg-white/10 border-2 border-transparent">🦅</button>
+              <button type="button" data-avatar="🕊️" onclick="selectAvatar('🕊️')" class="avatar-btn py-2.5 rounded-2xl text-2xl bg-white/10 border-2 border-transparent">🕊️</button>
+              <button type="button" data-avatar="⭐" onclick="selectAvatar('⭐')" class="avatar-btn py-2.5 rounded-2xl text-2xl bg-white/10 border-2 border-transparent">⭐</button>
+            </div>
+          </div>
+
+          <button onclick="submitJoinRequest()" class="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-lg transition shadow-lg mt-2">
+            <i class="fa-solid fa-paper-plane ml-2"></i> إرسال طلب الانضمام
+          </button>
+        </div>
+      </div>
+
+      <!-- Waiting / Rejected State -->
+      <div id="leaderPendingBox" class="hidden glass-card rounded-3xl p-8 text-center">
+        <div id="pendingIcon" class="text-5xl mb-4 text-amber-400"><i class="fa-solid fa-hourglass-half fa-spin"></i></div>
+        <h2 id="pendingTitle" class="text-2xl font-black mb-2">بانتظار موافقة المانيجر...</h2>
+        <p id="pendingDesc" class="text-slate-300 text-sm mb-6">تم إرسال طلب انضمام فريقك بنجاح. سيظهر لك السؤال فور قبول الطلب وبدء اللعب.</p>
+        <button onclick="resetJoinForm()" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-bold">
+          تعديل البيانات / إعادة الإرسال
+        </button>
+      </div>
+
+      <!-- Active Game State -->
+      <div id="leaderGameBox" class="hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <span id="myTeamAvatarBadge" class="text-3xl">✝️</span>
+            <div>
+              <div id="myTeamNameBadge" class="font-extrabold text-lg">فريقي</div>
+              <div class="text-xs text-slate-300">المركز: <span id="myTeamRankBadge" class="text-amber-300 font-bold">-</span></div>
+            </div>
+          </div>
+          <div class="text-left">
+            <div class="text-xs text-slate-300">النقاط</div>
+            <div id="myTeamScoreBadge" class="text-2xl font-black text-amber-400">0</div>
+          </div>
+        </div>
+
+        <div id="leaderStageContent" class="glass-card rounded-3xl p-6 text-center">
+          <div class="text-xl font-extrabold text-amber-300 mb-2">أهلاً بك في المسابقة!</div>
+          <p class="text-slate-300 text-sm">في انتظار بدء السؤال من شاشة المانيجر...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 3. HOST VIEW (ONLY AFTER PIN 060509) ================= -->
+    <section id="hostView" class="hidden space-y-6">
+      <!-- Host Control Bar -->
+      <div class="glass-card rounded-3xl p-4 md:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-4">
+          <div class="bg-black/35 px-4 py-2.5 rounded-2xl border border-amber-400/30">
+            <div class="text-[11px] text-slate-300">كود الغرفة</div>
+            <div id="hostRoomPinDisplay" class="text-2xl font-black tracking-widest text-amber-400">----</div>
+          </div>
+          <div class="bg-black/35 px-4 py-2.5 rounded-2xl border border-white/10">
+            <div class="text-[11px] text-slate-300">الفرق المقبولة</div>
+            <div id="hostApprovedCount" class="text-2xl font-black text-emerald-400">0</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="copyRoomCode()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">
+              <i class="fa-regular fa-copy ml-1"></i> نسخ الكود
+            </button>
+            <button onclick="copyPlayerInviteLink()" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 text-xs font-bold">
+              <i class="fa-solid fa-link ml-1"></i> نسخ رابط اللاعبين
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openAdminModal('questions')" class="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow">
+            <i class="fa-solid fa-sliders ml-1"></i> الإدارة والإعدادات
+          </button>
+          <button onclick="startQuizFlow()" class="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm">
+            <i class="fa-solid fa-play ml-1"></i> بدء المسابقة
+          </button>
+          <button onclick="togglePauseQuiz()" id="pauseBtn" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 font-bold text-sm">
+            <i class="fa-solid fa-pause ml-1"></i> إيقاف مؤقت
+          </button>
+          <button onclick="replayCurrentQuestion()" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 font-bold text-sm">
+            <i class="fa-solid fa-rotate-right ml-1"></i> إعادة السؤال
+          </button>
+          <button onclick="revealAnswerNow()" class="px-3.5 py-2.5 rounded-2xl bg-blue-500/30 hover:bg-blue-500/40 border border-blue-400/30 font-bold text-sm">
+            <i class="fa-solid fa-eye ml-1"></i> كشف الإجابة
+          </button>
+          <button onclick="showLeaderboardStage(false)" class="px-3.5 py-2.5 rounded-2xl bg-purple-500/30 hover:bg-purple-500/40 border border-purple-400/30 font-bold text-sm">
+            <i class="fa-solid fa-ranking-star ml-1"></i> الترتيب الآن
+          </button>
+          <button onclick="nextQuestionStep()" class="px-3.5 py-2.5 rounded-2xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/30 font-bold text-sm">
+            <i class="fa-solid fa-forward-step ml-1"></i> التالي
+          </button>
+          <button onclick="returnToLobby()" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 font-bold text-sm">
+            اللوبي
+          </button>
+        </div>
+      </div>
+
+      <!-- Join Requests Queue -->
+      <div id="joinRequestsPanel" class="glass-card rounded-2xl p-4 hidden">
+        <div class="text-sm font-extrabold text-amber-300 mb-3">
+          <i class="fa-solid fa-user-plus ml-1"></i> طلبات انضمام بانتظار الموافقة (<span id="pendingReqCount">0</span>)
+        </div>
+        <div id="joinRequestsList" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Main Host Stage -->
+      <div id="hostMainStage" class="glass-card rounded-3xl p-6 md:p-8 min-h-[360px]">
+        <!-- Rendered dynamically: lobby | question | reveal | leaderboard | podium -->
+      </div>
+
+      <!-- Approved Teams Strip -->
+      <div class="glass-card rounded-3xl p-5">
+        <h3 class="text-base font-extrabold text-amber-300 mb-3">الفرق المشاركة والنقاط الحالية</h3>
+        <div id="hostTeamsGrid" class="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= ADMIN & SETTINGS MODAL ================= -->
+  <div id="adminModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-3 md:p-6 overflow-y-auto">
+    <div class="glass-card w-full max-w-4xl rounded-3xl p-5 md:p-7 my-auto max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-white/15 pb-4 mb-5">
+        <h2 class="text-xl md:text-2xl font-black text-amber-300">
+          <i class="fa-solid fa-gear ml-2"></i> لوحة الإدارة والإعدادات الكاملة
+        </h2>
+        <button onclick="closeAdminModal()" class="w-10 h-10 rounded-xl bg-white/10 hover:bg-rose-500/30 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- 4 Tabs -->
+      <div class="flex flex-wrap gap-2 mb-6">
+        <button onclick="switchAdminTab('questions')" id="tabBtn-questions" class="admin-tab px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-sm">
+          1. إدارة الأسئلة
+        </button>
+        <button onclick="switchAdminTab('branding')" id="tabBtn-branding" class="admin-tab px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-sm">
+          2. الهوية والتصميم والألوان
+        </button>
+        <button onclick="switchAdminTab('timing')" id="tabBtn-timing" class="admin-tab px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-sm">
+          3. الوقت والتشغيل الآلي
+        </button>
+        <button onclick="switchAdminTab('teams')" id="tabBtn-teams" class="admin-tab px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-sm">
+          4. الفرق والنقاط والنسخ الاحتياطي
+        </button>
+      </div>
+
+      <!-- TAB 1: QUESTIONS (MANUAL + JSON + IMAGE) -->
+      <div id="adminTab-questions" class="space-y-6">
+        <!-- JSON Import Bar -->
+        <div class="p-4 rounded-2xl bg-indigo-950/50 border border-indigo-400/30 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="font-extrabold text-amber-300 text-sm">استيراد أسئلة جاهزة من ملف JSON</div>
+            <div class="text-xs text-slate-300">يرفع ويستخرج وينسّق الأسئلة تلقائياً داخل المسابقة (مع دعم الصور والآيات والوقت).</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <label class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs cursor-pointer">
+              <i class="fa-solid fa-file-import ml-1"></i> رفع ملف JSON
+              <input id="jsonQuestionsFileInput" type="file" accept=".json,application/json" onchange="handleJsonFileUpload(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="downloadSampleJson()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-xs">
+              <i class="fa-solid fa-download ml-1"></i> تحميل نموذج JSON
+            </button>
+          </div>
+        </div>
+
+        <!-- Manual Question Form -->
+        <div class="p-4 rounded-2xl bg-black/30 border border-white/10 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 id="qFormHeading" class="font-extrabold text-base text-amber-300">إضافة سؤال جديد يدوياً</h3>
+            <button type="button" onclick="clearQuestionForm()" class="text-xs text-slate-300 hover:text-white underline">تفريغ الحقول</button>
+          </div>
+
+          <input type="hidden" id="editQuestionId" />
+
+          <div class="grid md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1">نوع السؤال</label>
+              <select id="qTypeInput" onchange="toggleQuestionOptionsByType()" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold">
+                <option value="mcq">اختيار من 4</option>
+                <option value="tf">صح أم خطأ</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">الوقت (بالثواني)</label>
+              <input id="qTimeInput" type="number" min="5" max="180" value="25" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold mb-1">الصعوبة</label>
+              <select id="qDifficultyInput" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold">
+                <option value="سهل">سهل</option>
+                <option value="متوسط" selected>متوسط</option>
+                <option value="صعب">صعب</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold mb-1">نص السؤال</label>
+            <textarea id="qTextInput" rows="2" placeholder="اكتب نص السؤال هنا..." class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold"></textarea>
+          </div>
+
+          <div id="mcqOptionsBox" class="grid sm:grid-cols-2 gap-3">
+            <input id="qOpt0" type="text" placeholder="الاختيار الأول (0)" class="px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-sm" />
+            <input id="qOpt1" type="text" placeholder="الاختيار الثاني (1)" class="px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-sm" />
+            <input id="qOpt2" type="text" placeholder="الاختيار الثالث (2)" class="px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-sm" />
+            <input id="qOpt3" type="text" placeholder="الاختيار الرابع (3)" class="px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-sm" />
+          </div>
+
+          <div class="grid sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold mb-1">رقم الإجابة الصحيحة</label>
+              <select id="qCorrectInput" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold">
+                <option value="0">الاختيار 1 / صح</option>
+                <option value="1">الاختيار 2 / خطأ</option>
+                <option value="2">الاختيار 3</option>
+                <option value="3">الاختيار 4</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold mb-1">الشاهد / الآية الكتابية أو المعلومة (اختياري)</label>
+              <input id="qVerseInput" type="text" placeholder="مثال: إنجيل متى 17: 20" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm" />
+            </div>
+          </div>
+
+          <!-- Question Image Attachment -->
+          <div class="p-3 rounded-2xl bg-slate-900/70 border border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <img id="qImagePreview" src="" alt="صورة السؤال" class="w-16 h-16 rounded-xl object-cover bg-black/40 border border-white/15 hidden" />
+              <div>
+                <div class="text-xs font-bold text-amber-300">صورة مرفقة مع السؤال (اختياري)</div>
+                <div class="text-[11px] text-slate-400">يتم ضغطها تلقائياً للحفاظ على سرعة الأداء</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">
+                <i class="fa-solid fa-image ml-1"></i> اختيار صورة
+                <input type="file" accept="image/*" onchange="handleQuestionImageUpload(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="clearQuestionImage()" class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs font-bold">
+                إزالة الصورة
+              </button>
+            </div>
+          </div>
+
+          <button type="button" onclick="saveManualQuestion()" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">
+            <i class="fa-solid fa-floppy-disk ml-1"></i> حفظ السؤال في القائمة
+          </button>
+        </div>
+
+        <!-- Questions List -->
+        <div class="space-y-2.5">
+          <div class="font-extrabold text-sm text-amber-300">الأسئلة الحالية (<span id="adminQuestionsCount">0</span>)</div>
+          <div id="adminQuestionsList" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BRANDING & DESIGN & COLORS -->
+      <div id="adminTab-branding" class="hidden space-y-5">
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">اسم الكنيسة</label>
+            <input id="cfgChurchName" type="text" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">اسم المسابقة / المؤتمر</label>
+            <input id="cfgQuizTitle" type="text" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold mb-1">الشعار / الآية العامة</label>
+          <input id="cfgVerse" type="text" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm" />
+        </div>
+
+        <!-- Theme & Custom Colors -->
+        <div class="grid sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1">الثيم اللوني الجاهز</label>
+            <select id="cfgTheme" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold">
+              <option value="theme-purple">أرجواني ملكي (افتراضي)</option>
+              <option value="theme-royal">أزرق ملكي</option>
+              <option value="theme-emerald">زمردي كنسي</option>
+              <option value="theme-pro">داكن احترافي</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">لون التمييز الذهبي</label>
+            <input id="cfgAccentGold" type="color" class="w-full h-11 rounded-xl bg-slate-900 border border-white/15 p-1 cursor-pointer" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">لون التمييز الأساسي</label>
+            <input id="cfgAccentMain" type="color" class="w-full h-11 rounded-xl bg-slate-900 border border-white/15 p-1 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">حجم الخط العام: <span id="fontScaleVal">100%</span></label>
+            <input id="cfgFontScale" type="range" min="0.85" max="1.3" step="0.05" oninput="document.getElementById('fontScaleVal').textContent = Math.round(this.value*100)+'%'" class="w-full" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">تعتيم الخلفية: <span id="overlayOpacityVal">78%</span></label>
+            <input id="cfgOverlayOpacity" type="range" min="0.2" max="0.95" step="0.02" oninput="document.getElementById('overlayOpacityVal').textContent = Math.round(this.value*100)+'%'" class="w-full" />
+          </div>
+        </div>
+
+        <!-- Images (Saint, Background, Extra Logo) -->
+        <div class="grid md:grid-cols-3 gap-4">
+          <div class="p-3 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2">
+            <div class="text-xs font-bold text-amber-300">صورة القديس مارمينا</div>
+            <label class="block px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-center cursor-pointer">
+              رفع صورة <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'saint')" class="hidden" />
+            </label>
+            <button type="button" onclick="resetAsset('saint')" class="w-full py-1.5 rounded-xl bg-white/5 text-xs">استعادة الافتراضية</button>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2">
+            <div class="text-xs font-bold text-amber-300">صورة الخلفية</div>
+            <label class="block px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-center cursor-pointer">
+              رفع خلفية <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'bg')" class="hidden" />
+            </label>
+            <button type="button" onclick="resetAsset('bg')" class="w-full py-1.5 rounded-xl bg-white/5 text-xs">استعادة الافتراضية</button>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2">
+            <div class="text-xs font-bold text-amber-300">لوجو إضافي</div>
+            <label class="block px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-center cursor-pointer">
+              رفع لوجو <input type="file" accept="image/*" onchange="handleAssetUpload(event, 'logo')" class="hidden" />
+            </label>
+            <button type="button" onclick="resetAsset('logo')" class="w-full py-1.5 rounded-xl bg-white/5 text-xs">إزالة اللوجو</button>
+          </div>
+        </div>
+
+        <button type="button" onclick="saveBrandingSettings()" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">
+          <i class="fa-solid fa-check ml-1"></i> تطبيق وحفظ الهوية والتصميم
+        </button>
+      </div>
+
+      <!-- TAB 3: TIMING & AUTO FLOW -->
+      <div id="adminTab-timing" class="hidden space-y-4">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold mb-1">مدة عرض الإجابة الصحيحة (ثواني)</label>
+            <input id="cfgRevealSec" type="number" min="2" max="30" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">مدة عرض لوحة الترتيب المؤقتة (ثواني)</label>
+            <input id="cfgLeaderboardSec" type="number" min="2" max="30" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold" />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-3 p-4 rounded-2xl bg-black/30 border border-white/10 cursor-pointer">
+          <input id="cfgAutoAdvance" type="checkbox" class="w-5 h-5 accent-amber-400" />
+          <div>
+            <div class="font-bold text-sm">الانتقال التلقائي الكامل بين المراحل</div>
+            <div class="text-xs text-slate-300">ينتقل تلقائياً من كشف الإجابة إلى الترتيب ثم للسؤال التالي عند انتهاء الوقت.</div>
+          </div>
+        </label>
+
+        <button type="button" onclick="saveTimingSettings()" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">
+          حفظ إعدادات الوقت والتشغيل الآلي
+        </button>
+      </div>
+
+      <!-- TAB 4: TEAMS, SCORES & BACKUP -->
+      <div id="adminTab-teams" class="hidden space-y-5">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="resetScoresAndRestart()" class="px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 font-bold text-xs">
+            تصفير النقاط وإعادة المسابقة
+          </button>
+          <button type="button" onclick="exportBackupJson()" class="px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 font-bold text-xs">
+            تصدير نسخة احتياطية JSON
+          </button>
+          <label class="px-4 py-2.5 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/30 text-blue-200 font-bold text-xs cursor-pointer">
+            استيراد نسخة احتياطية JSON
+            <input type="file" accept=".json,application/json" onchange="importBackupJson(event)" class="hidden" />
+          </label>
+        </div>
+
+        <div id="adminTeamsList" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exit Confirmation Modal -->
+  <div id="exitModal" class="fixed inset-0 z-50 bg-black/75 hidden items-center justify-center p-4">
+    <div class="glass-card max-w-sm w-full rounded-3xl p-6 text-center">
+      <h3 class="text-xl font-black mb-2">تأكيد الخروج</h3>
+      <p class="text-sm text-slate-300 mb-5">هل تريد الخروج من الجلسة الحالية؟</p>
+      <div class="flex gap-3 justify-center">
+        <button onclick="confirmExit()" class="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm">خروج</button>
+        <button onclick="closeExitModal()" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-sm">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const HOST_SECRET_PIN = "060509";
+    const STORAGE_KEY = "marmina_quiz_state_v3";
+
+    const DEFAULT_ST_MINA_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#7c2d12"/>
+          </linearGradient>
+        </defs>
+        <rect width="200" height="200" rx="100" fill="url(#g)"/>
+        <circle cx="100" cy="72" r="28" fill="#fef3c7"/>
+        <path d="M45 170 C50 120, 150 120, 155 170 Z" fill="#fef3c7"/>
+        <path d="M100 20 V52 M84 36 H116" stroke="#fffbeb" stroke-width="6" stroke-linecap="round"/>
+      </svg>
+    `);
+
+    const DEFAULT_CHURCH_BG_URL = "data:image/svg+xml;utf8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+        <rect width="800" height="500" fill="#1e1b4b"/>
+        <circle cx="650" cy="120" r="180" fill="#f59e0b" opacity="0.08"/>
+        <circle cx="160" cy="390" r="220" fill="#8b5cf6" opacity="0.12"/>
+      </svg>
+    `);
+
+    const DEFAULT_QUESTIONS = [
+      {
+        id: "q1",
+        type: "mcq",
+        text: "في أي مدينة تُقام هذه المسابقة الكنسية باسم كنيسة الشهيد العظيم مارمينا؟",
+        options: ["الفرافرة", "الإسكندرية", "أسيوط", "المنيا"],
+        correct: 0,
+        time: 20,
+        difficulty: "سهل",
+        verse: "كنيسة الشهيد العظيم مارمينا بالفرافرة",
+        image: ""
+      },
+      {
+        id: "q2",
+        type: "tf",
+        text: "الإيمان الذي كالجبل يمكن أن ينقل الجبال كما ورد في الإنجيل.",
+        options: ["صح", "خطأ"],
+        correct: 0,
+        time: 20,
+        difficulty: "سهل",
+        verse: "متى 17: 20",
+        image: ""
+      },
+      {
+        id: "q3",
+        type: "mcq",
+        text: "ما هي الثمرة الأولى لروح الله المذكورة في رسالة غلاطية 5: 22؟",
+        options: ["المحبة", "الفرح", "السلام", "الأناة"],
+        correct: 0,
+        time: 25,
+        difficulty: "متوسط",
+        verse: "غلاطية 5: 22",
+        image: ""
+      }
+    ];
+
+    function createInitialState() {
+      const pin = String(Math.floor(1000 + Math.random() * 9000));
+      return {
+        roomPin: pin,
+        stage: "lobby", // lobby | question | reveal | leaderboard | podium
+        paused: false,
+        qIndex: 0,
+        timeLeft: 20,
+        questionStartTime: 0,
+        config: {
+          churchName: "كنيسة الشهيد العظيم مارمينا بالفرافرة",
+          quizTitle: "المسابقات الكنسية التفاعلية",
+          verse: "«فَإِنَّ حَيْثُمَا اجْتَمَعَ اثْنَانِ أَوْ ثَلاَثَةٌ بِاسْمِي، فَهُنَاكَ أَكُونُ فِي وَسَطِهِمْ»",
+          theme: "theme-purple",
+          accentGold: "#f59e0b",
+          accentMain: "#8b5cf6",
+          fontScale: 1,
+          overlayOpacity: 0.78,
+          revealSec: 6,
+          leaderboardSec: 6,
+          autoAdvance: false,
+          saintImg: DEFAULT_ST_MINA_SVG,
+          bgImg: DEFAULT_CHURCH_BG_URL,
+          logoImg: ""
+        },
+        questions: JSON.parse(JSON.stringify(DEFAULT_QUESTIONS)),
+        pendingRequests: [],
+        teams: [] // { id, name, avatar, score, lastAnswer, lastTimeSec, lastPoints }
+      };
+    }
+
+    let state = loadState();
+    let draftQuestionImg = "";
+    let selectedAvatar = "✝️";
+    let myTeamId = sessionStorage.getItem("marmina_team_id") || "";
+    let mySubmittedQIndex = -1;
+    let soundEnabled = true;
+    let synth = null;
+    let mqttClient = null;
+    let countdownTimer = null;
+    let autoPhaseTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const base = createInitialState();
+          return {
+            ...base,
+            ...parsed,
+            roomPin: parsed.roomPin || base.roomPin,
+            config: { ...base.config, ...(parsed.config || {}) },
+            questions: Array.isArray(parsed.questions) && parsed.questions.length ? parsed.questions : base.questions,
+            pendingRequests: Array.isArray(parsed.pendingRequests) ? parsed.pendingRequests : [],
+            teams: Array.isArray(parsed.teams) ? parsed.teams : []
+          };
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      return createInitialState();
+    }
+
+    function persistState(broadcast = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast("تنبيه: مساحة التخزين ممتلئة، قلل حجم الصور المرفوعة");
+      }
+      applyBrandingToDom();
+      renderCurrentRoleView();
+      if (broadcast) publishSync();
+    }
+
+    function showToast(msg) {
+      const el = document.createElement("div");
+      el.className = "toast-msg";
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 2800);
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById("soundToggleBtn").innerHTML = soundEnabled
+        ? '<i class="fa-solid fa-volume-high"></i>'
+        : '<i class="fa-solid fa-volume-xmark"></i>';
+      showToast(soundEnabled ? "تم تشغيل الصوت" : "تم كتم الصوت");
+    }
+
+    async function playTone(notes = ["C5", "E5"]) {
+      if (!soundEnabled || !window.Tone) return;
+      try {
+        await Tone.start();
+        if (!synth) synth = new Tone.Synth().toDestination();
+        let now = Tone.now();
+        notes.forEach((n, i) => {
+          synth.triggerAttackRelease(n, "8n", now + i * 0.12);
+        });
+      } catch (_) {}
+    }
+
+    function applyBrandingToDom() {
+      const cfg = state.config;
+      document.body.className = cfg.theme || "theme-purple";
+      document.documentElement.style.setProperty("--accent-gold", cfg.accentGold || "#f59e0b");
+      document.documentElement.style.setProperty("--accent-main", cfg.accentMain || "#8b5cf6");
+      document.documentElement.style.setProperty("--font-scale", cfg.fontScale || 1);
+      document.documentElement.style.setProperty("--bg-overlay-opacity", cfg.overlayOpacity ?? 0.78);
+
+      document.getElementById("churchBgLayer").style.backgroundImage = `url("${cfg.bgImg || DEFAULT_CHURCH_BG_URL}")`;
+      document.getElementById("headerSaintImg").src = cfg.saintImg || DEFAULT_ST_MINA_SVG;
+      document.getElementById("leaderSaintImg").src = cfg.saintImg || DEFAULT_ST_MINA_SVG;
+      document.getElementById("headerChurchName").textContent = cfg.churchName;
+      document.getElementById("headerQuizTitle").textContent = cfg.quizTitle;
+      document.getElementById("leaderVerseText").textContent = cfg.verse;
+
+      const logoEl = document.getElementById("headerLogoImg");
+      if (cfg.logoImg) {
+        logoEl.src = cfg.logoImg;
+        logoEl.classList.remove("hidden");
+      } else {
+        logoEl.classList.add("hidden");
+      }
+    }
+
+    // ================= ROLE & PIN ROUTING =================
+    function isHostUrlRequested() {
+      const params = new URLSearchParams(window.location.search);
+      return params.get("role") === "host" || window.location.hash === "#host";
+    }
+
+    function isHostAuthenticated() {
+      return sessionStorage.getItem("marmina_host_auth") === "1";
+    }
+
+    function verifyHostPin() {
+      const val = (document.getElementById("hostPinInput").value || "").trim();
+      if (val === HOST_SECRET_PIN) {
+        sessionStorage.setItem("marmina_host_auth", "1");
+        document.getElementById("hostPinError").classList.add("hidden");
+        showToast("تم التحقق بنجاح - مرحباً بالمانيجر");
+        renderCurrentRoleView();
+      } else {
+        document.getElementById("hostPinError").classList.remove("hidden");
+        playTone(["A3", "G3"]);
+      }
+    }
+
+    function renderCurrentRoleView() {
+      const wantsHost = isHostUrlRequested();
+      const pinView = document.getElementById("hostPinView");
+      const leaderView = document.getElementById("leaderView");
+      const hostView = document.getElementById("hostView");
+
+      pinView.classList.add("hidden");
+      leaderView.classList.add("hidden");
+      hostView.classList.add("hidden");
+
+      if (wantsHost) {
+        if (isHostAuthenticated()) {
+          hostView.classList.remove("hidden");
+          renderHostView();
+        } else {
+          pinView.classList.remove("hidden");
+        }
+      } else {
+        leaderView.classList.remove("hidden");
+        renderLeaderView();
+      }
+    }
+
+    // ================= MQTT REALTIME SYNC =================
+    function initMqtt() {
+      const badge = document.getElementById("connStatusBadge");
+      try {
+        mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+          reconnectPeriod: 3000,
+          connectTimeout: 8000
+        });
+
+        mqttClient.on("connect", () => {
+          badge.className = "text-xs px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 font-bold";
+          badge.innerHTML = '<i class="fa-solid fa-wifi ml-1"></i> متصل مباشر';
+          const topicPrefix = `marmina/frafra/${state.roomPin}`;
+          mqttClient.subscribe(`${topicPrefix}/#`);
+          publishSync();
+        });
+
+        mqttClient.on("reconnect", () => {
+          badge.className = "text-xs px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 font-bold";
+          badge.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin ml-1"></i> إعادة الاتصال';
+        });
+
+        mqttClient.on("message", (topic, payload) => {
+          try {
+            const msg = JSON.parse(payload.toString());
+            handleIncomingMessage(topic, msg);
+          } catch (_) {}
+        });
+      } catch (_) {
+        badge.textContent = "وضع محلي";
+      }
+    }
+
+    function publishSync() {
+      if (!mqttClient || !mqttClient.connected) return;
+      const topic = `marmina/frafra/${state.roomPin}/sync`;
+      mqttClient.publish(topic, JSON.stringify({
+        type: "STATE_SYNC",
+        state
+      }));
+    }
+
+    function publishToHost(msg) {
+      if (!mqttClient || !mqttClient.connected) return;
+      const pin = (msg.roomPin || state.roomPin).trim();
+      mqttClient.publish(`marmina/frafra/${pin}/to_host`, JSON.stringify(msg));
+    }
+
+    function handleIncomingMessage(topic, msg) {
+      if (msg.type === "STATE_SYNC" && msg.state) {
+        if (!isHostAuthenticated()) {
+          state = {
+            ...state,
+            ...msg.state,
+            config: { ...state.config, ...(msg.state.config || {}) },
+            questions: msg.state.questions || state.questions,
+            teams: msg.state.teams || state.teams
+          };
+          applyBrandingToDom();
+          renderLeaderView();
+        }
+      } else if (msg.type === "JOIN_REQUEST" && isHostAuthenticated()) {
+        if (String(msg.roomPin).trim() !== String(state.roomPin).trim()) return;
+        const exists = state.pendingRequests.some(r => r.id === msg.id) || state.teams.some(t => t.id === msg.id);
+        if (!exists) {
+          state.pendingRequests.push({
+            id: msg.id,
+            name: msg.name,
+            avatar: msg.avatar
+          });
+          playTone(["E5", "G5"]);
+          persistState(true);
+        }
+      } else if (msg.type === "SUBMIT_ANSWER" && isHostAuthenticated()) {
+        if (state.stage !== "question" || state.paused) return;
+        const team = state.teams.find(t => t.id === msg.teamId);
+        const q = state.questions[state.qIndex];
+        if (!team || !q || team.lastAnswer !== null) return;
+
+        const elapsed = Math.max(0.1, (Date.now() - state.questionStartTime) / 1000);
+        const isCorrect = Number(msg.optionIndex) === Number(q.correct);
+        let pts = 0;
+        if (isCorrect) {
+          const speedRatio = Math.max(0.25, 1 - elapsed / Math.max(5, q.time || 20));
+          pts = Math.round(500 + 500 * speedRatio);
+        }
+        team.lastAnswer = Number(msg.optionIndex);
+        team.lastTimeSec = Number(elapsed.toFixed(1));
+        team.lastPoints = pts;
+        team.score = (team.score || 0) + pts;
+        persistState(true);
+      }
+    }
+
+    // ================= LEADER ACTIONS =================
+    function selectAvatar(av) {
+      selectedAvatar = av;
+      document.querySelectorAll(".avatar-btn").forEach(btn => {
+        const active = btn.dataset.avatar === av;
+        btn.classList.toggle("border-amber-400", active);
+        btn.classList.toggle("border-transparent", !active);
+      });
+    }
+
+    function submitJoinRequest() {
+      const code = (document.getElementById("joinRoomCode").value || "").trim();
+      const name = (document.getElementById("joinTeamName").value || "").trim();
+      if (code.length !== 4) return showToast("أدخل كود الغرفة المكون من 4 أرقام");
+      if (!name) return showToast("اكتب اسم الفريق");
+
+      const id = myTeamId || ("team_" + Math.random().toString(36).slice(2, 9));
+      myTeamId = id;
+      sessionStorage.setItem("marmina_team_id", id);
+      sessionStorage.setItem("marmina_team_status", "pending");
+      sessionStorage.setItem("marmina_team_name", name);
+      sessionStorage.setItem("marmina_team_avatar", selectedAvatar);
+
+      // Local fallback if host is in same browser
+      if (code === String(state.roomPin) && !state.pendingRequests.some(r => r.id === id)) {
+        state.pendingRequests.push({ id, name, avatar: selectedAvatar });
+        persistState(false);
+      }
+
+      publishToHost({
+        type: "JOIN_REQUEST",
+        roomPin: code,
+        id,
+        name,
+        avatar: selectedAvatar
+      });
+
+      renderLeaderView();
+      showToast("تم إرسال طلب الانضمام");
+    }
+
+    function resetJoinForm() {
+      sessionStorage.removeItem("marmina_team_status");
+      renderLeaderView();
+    }
+
+    function submitLeaderAnswer(optIdx) {
+      const q = state.questions[state.qIndex];
+      if (!q || mySubmittedQIndex === state.qIndex) return;
+      mySubmittedQIndex = state.qIndex;
+      playTone(["C5"]);
+
+      if (isHostAuthenticated()) {
+        handleIncomingMessage("", {
+          type: "SUBMIT_ANSWER",
+          teamId: myTeamId,
+          optionIndex: optIdx
+        });
+      } else {
+        publishToHost({
+          type: "SUBMIT_ANSWER",
+          roomPin: state.roomPin,
+          teamId: myTeamId,
+          optionIndex: optIdx
+        });
+      }
+      renderLeaderView();
+    }
+
+    function getSortedTeams() {
+      return [...state.teams].sort((a, b) => (b.score || 0) - (a.score || 0));
+    }
+
+    function renderLeaderView() {
+      const joinBox = document.getElementById("leaderJoinBox");
+      const pendingBox = document.getElementById("leaderPendingBox");
+      const gameBox = document.getElementById("leaderGameBox");
+
+      const myTeam = state.teams.find(t => t.id === myTeamId);
+      const isPending = state.pendingRequests.some(r => r.id === myTeamId) || sessionStorage.getItem("marmina_team_status") === "pending";
+
+      joinBox.classList.add("hidden");
+      pendingBox.classList.add("hidden");
+      gameBox.classList.add("hidden");
+
+      if (myTeam) {
+        gameBox.classList.remove("hidden");
+        const sorted = getSortedTeams();
+        const rank = sorted.findIndex(t => t.id === myTeam.id) + 1;
+        document.getElementById("myTeamAvatarBadge").textContent = myTeam.avatar || "✝️";
+        document.getElementById("myTeamNameBadge").textContent = myTeam.name;
+        document.getElementById("myTeamRankBadge").textContent = rank ? `#${rank}` : "-";
+        document.getElementById("myTeamScoreBadge").textContent = myTeam.score || 0;
+
+        const container = document.getElementById("leaderStageContent");
+        const q = state.questions[state.qIndex];
+
+        if (state.stage === "lobby") {
+          container.innerHTML = `<div class="text-xl font-extrabold text-amber-300 mb-2">تم قبول فريقك في المسابقة!</div><p class="text-sm text-slate-300">استعد.. سيبدأ السؤال الأول قريباً.</p>`;
+        } else if (state.stage === "question" && q) {
+          if (mySubmittedQIndex === state.qIndex) {
+            container.innerHTML = `<div class="text-4xl mb-3 text-emerald-400"><i class="fa-solid fa-circle-check"></i></div><div class="text-xl font-black mb-1">تم إرسال إجابتك!</div><p class="text-sm text-slate-300">بانتظار انتهاء الوقت وكشف النتيجة.</p>`;
+          } else {
+            const opts = q.type === "tf" ? ["صح", "خطأ"] : q.options;
+            const imgHtml = q.image ? `<img src="${q.image}" class="max-h-40 mx-auto rounded-2xl mb-4 object-contain" />` : "";
+            container.innerHTML = `
+              <div class="text-xs font-bold text-amber-300 mb-1">الوقت المتبقي: <span class="text-lg font-black">${state.timeLeft}</span> ث</div>
+              ${imgHtml}
+              <h2 class="text-lg md:text-xl font-black mb-4">${q.text}</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${opts.map((opt, idx) => `
+                  <button onclick="submitLeaderAnswer(${idx})" class="opt-btn opt-card-${idx % 4} p-4 rounded-2xl text-white font-black text-base transition">
+                    ${opt}
+                  </button>
+                `).join("")}
+              </div>
+            `;
+          }
+        } else if (state.stage === "reveal" && q) {
+          const opts = q.type === "tf" ? ["صح", "خطأ"] : q.options;
+          const correctText = opts[q.correct] ?? "";
+          container.innerHTML = `
+            <div class="text-sm text-slate-300 mb-1">الإجابة الصحيحة</div>
+            <div class="text-2xl font-black text-emerald-400 mb-2">${correctText}</div>
+            ${q.verse ? `<div class="text-xs text-amber-200 mb-3">${q.verse}</div>` : ""}
+            <div class="text-sm font-bold">نقاط هذه الجولة: <span class="text-amber-400">+${myTeam.lastPoints || 0}</span></div>
+          `;
+        } else if (state.stage === "leaderboard" || state.stage === "podium") {
+          container.innerHTML = `
+            <div class="text-xl font-black text-amber-300 mb-3">${state.stage === "podium" ? "الترتيب النهائي" : "لوحة المتصدرين"}</div>
+            <div class="space-y-2 text-right">
+              ${sorted.map((t, i) => `
+                <div class="flex items-center justify-between px-4 py-2.5 rounded-2xl ${t.id === myTeam.id ? "bg-amber-500/25 border border-amber-400" : "bg-white/5"}">
+                  <div class="font-bold">#${i + 1} ${t.avatar} ${t.name}</div>
+                  <div class="font-black text-amber-300">${t.score || 0} نقطة</div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+        }
+      } else if (isPending) {
+        pendingBox.classList.remove("hidden");
+      } else {
+        joinBox.classList.remove("hidden");
+      }
+    }
+
+    // ================= HOST CONTROLS & STAGE RENDERING =================
+    function renderHostView() {
+      document.getElementById("hostRoomPinDisplay").textContent = state.roomPin;
+      document.getElementById("hostApprovedCount").textContent = state.teams.length;
+
+      const pauseBtn = document.getElementById("pauseBtn");
+      pauseBtn.innerHTML = state.paused
+        ? '<i class="fa-solid fa-play ml-1"></i> استئناف'
+        : '<i class="fa-solid fa-pause ml-1"></i> إيقاف مؤقت';
+
+      // Requests queue
+      const reqPanel = document.getElementById("joinRequestsPanel");
+      const reqList = document.getElementById("joinRequestsList");
+      document.getElementById("pendingReqCount").textContent = state.pendingRequests.length;
+      if (state.pendingRequests.length > 0) {
+        reqPanel.classList.remove("hidden");
+        reqList.innerHTML = state.pendingRequests.map(r => `
+          <div class="p-3 rounded-2xl bg-black/35 border border-white/10 flex items-center justify-between gap-2">
+            <div class="font-bold text-sm truncate">${r.avatar || "✝️"} ${r.name}</div>
+            <div class="flex gap-1.5 shrink-0">
+              <button onclick="approveRequest('${r.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">قبول</button>
+              <button onclick="rejectRequest('${r.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/30 text-rose-200 font-bold text-xs">رفض</button>
+            </div>
+          </div>
+        `).join("");
+      } else {
+        reqPanel.classList.add("hidden");
+      }
+
+      // Teams grid
+      const sorted = getSortedTeams();
+      document.getElementById("hostTeamsGrid").innerHTML = sorted.length
+        ? sorted.map((t, idx) => `
+            <div class="p-3.5 rounded-2xl bg-black/30 border border-white/10 flex items-center justify-between">
+              <div>
+                <div class="text-xs text-slate-400">#${idx + 1}</div>
+                <div class="font-extrabold">${t.avatar || "✝️"} ${t.name}</div>
+              </div>
+              <div class="text-xl font-black text-amber-400">${t.score || 0}</div>
+            </div>
+          `).join("")
+        : '<div class="text-sm text-slate-400 col-span-full">لا توجد فرق مقبولة بعد. شارك رابط اللاعبين أو كود الغرفة.</div>';
+
+      renderHostMainStage(sorted);
+    }
+
+    function renderHostMainStage(sortedTeams) {
+      const stageEl = document.getElementById("hostMainStage");
+      const q = state.questions[state.qIndex];
+
+      if (state.stage === "lobby") {
+        stageEl.innerHTML = `
+          <div class="text-center py-8">
+            <img src="${state.config.saintImg || DEFAULT_ST_MINA_SVG}" class="w-24 h-24 rounded-full object-cover mx-auto mb-4 border-2 border-amber-400 shadow-xl" />
+            <h1 class="text-3xl md:text-4xl font-black text-amber-300 mb-2">${state.config.quizTitle}</h1>
+            <p class="text-amber-100/90 max-w-2xl mx-auto mb-6">${state.config.verse}</p>
+            <div class="inline-block px-6 py-3 rounded-2xl bg-white/10 border border-white/15 font-bold">
+              كود الدخول للفرق: <span class="text-amber-400 text-2xl font-black mx-2">${state.roomPin}</span> | عدد الأسئلة: <span class="text-emerald-300 font-black">${state.questions.length}</span>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if ((state.stage === "question" || state.stage === "reveal") && q) {
+        const opts = q.type === "tf" ? ["صح", "خطأ"] : q.options;
+        const answeredCount = state.teams.filter(t => t.lastAnswer !== null).length;
+        const pct = Math.max(0, Math.min(100, (state.timeLeft / Math.max(1, q.time || 20)) * 100));
+        const imgHtml = q.image ? `<img src="${q.image}" class="max-h-52 rounded-2xl object-contain border border-white/15 mx-auto md:mx-0" />` : "";
+
+        stageEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <span class="px-3.5 py-1 rounded-full bg-white/10 text-xs font-bold">السؤال ${state.qIndex + 1} من ${state.questions.length} (${q.difficulty || "متوسط"})</span>
+            <span class="px-3.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">أجاب: ${answeredCount} / ${state.teams.length}</span>
+            <div class="text-2xl font-black text-amber-400">${state.timeLeft} ث</div>
+          </div>
+
+          <div class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden mb-6">
+            <div class="h-full bg-amber-400 transition-all duration-300" style="width:${pct}%"></div>
+          </div>
+
+          <div class="grid ${q.image ? "md:grid-cols-3" : "grid-cols-1"} gap-6 items-center mb-6">
+            ${imgHtml}
+            <div class="${q.image ? "md:col-span-2" : ""}">
+              <h2 class="text-2xl md:text-3xl font-black leading-relaxed">${q.text}</h2>
+              ${state.stage === "reveal" && q.verse ? `<p class="text-amber-300 font-bold mt-3"><i class="fa-solid fa-book-bible ml-1"></i> ${q.verse}</p>` : ""}
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-4">
+            ${opts.map((opt, idx) => {
+              const isCorrect = idx === Number(q.correct);
+              const revealClass = state.stage === "reveal"
+                ? (isCorrect ? "ring-4 ring-emerald-300 scale-[1.02]" : "opacity-45")
+                : "";
+              return `
+                <div class="opt-card-${idx % 4} ${revealClass} p-4 rounded-2xl text-white font-extrabold text-lg flex items-center justify-between transition">
+                  <span>${opt}</span>
+                  ${state.stage === "reveal" && isCorrect ? '<i class="fa-solid fa-circle-check text-2xl text-emerald-200"></i>' : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+        return;
+      }
+
+      if (state.stage === "leaderboard" || state.stage === "podium") {
+        const isPodium = state.stage === "podium";
+        stageEl.innerHTML = `
+          <div class="text-center mb-6">
+            <h2 class="text-3xl font-black text-amber-300">${isPodium ? "منصة التتويج النهائية" : "لوحة المتصدرين المباشرة"}</h2>
+          </div>
+          <div class="space-y-3 max-w-2xl mx-auto">
+            ${sortedTeams.map((t, i) => `
+              <div class="p-4 rounded-2xl flex items-center justify-between ${i === 0 ? "bg-amber-500/25 border-2 border-amber-400" : "bg-white/10"}">
+                <div class="flex items-center gap-3">
+                  <span class="text-2xl font-black text-amber-300">${i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `#${i + 1}`}</span>
+                  <span class="text-2xl">${t.avatar || "✝️"}</span>
+                  <span class="font-extrabold text-lg">${t.name}</span>
+                </div>
+                <div class="text-2xl font-black text-amber-400">${t.score || 0}</div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+    }
+
+    function approveRequest(id) {
+      const idx = state.pendingRequests.findIndex(r => r.id === id);
+      if (idx === -1) return;
+      const req = state.pendingRequests.splice(idx, 1)[0];
+      state.teams.push({
+        id: req.id,
+        name: req.name,
+        avatar: req.avatar || "✝️",
+        score: 0,
+        lastAnswer: null,
+        lastTimeSec: null,
+        lastPoints: 0
+      });
+      playTone(["C5", "E5", "G5"]);
+      persistState(true);
+    }
+
+    function rejectRequest(id) {
+      state.pendingRequests = state.pendingRequests.filter(r => r.id !== id);
+      persistState(true);
+    }
+
+    function clearTimers() {
+      if (countdownTimer) clearInterval(countdownTimer);
+      if (autoPhaseTimer) clearTimeout(autoPhaseTimer);
+      countdownTimer = null;
+      autoPhaseTimer = null;
+    }
+
+    function startQuizFlow() {
+      if (!state.questions.length) return showToast("أضف سؤالاً واحداً على الأقل أولاً");
+      state.qIndex = 0;
+      launchQuestion(0);
+    }
+
+    function launchQuestion(index) {
+      clearTimers();
+      const q = state.questions[index];
+      if (!q) return showLeaderboardStage(true);
+
+      state.qIndex = index;
+      state.stage = "question";
+      state.paused = false;
+      state.timeLeft = Number(q.time) || 20;
+      state.questionStartTime = Date.now();
+      state.teams.forEach(t => {
+        t.lastAnswer = null;
+        t.lastTimeSec = null;
+        t.lastPoints = 0;
+      });
+
+      playTone(["G4", "C5"]);
+      persistState(true);
+
+      countdownTimer = setInterval(() => {
+        if (state.paused || state.stage !== "question") return;
+        state.timeLeft = Math.max(0, state.timeLeft - 1);
+        persistState(true);
+        if (state.timeLeft <= 0) {
+          clearInterval(countdownTimer);
+          revealAnswerNow();
+        }
+      }, 1000);
+    }
+
+    function togglePauseQuiz() {
+      state.paused = !state.paused;
+      persistState(true);
+    }
+
+    function replayCurrentQuestion() {
+      launchQuestion(state.qIndex);
+    }
+
+    function revealAnswerNow() {
+      clearTimers();
+      state.stage = "reveal";
+      state.paused = false;
+      playTone(["E5", "B5"]);
+      persistState(true);
+
+      if (state.config.autoAdvance) {
+        autoPhaseTimer = setTimeout(() => {
+          showLeaderboardStage(false);
+        }, (Number(state.config.revealSec) || 6) * 1000);
+      }
+    }
+
+    function showLeaderboardStage(isFinal) {
+      clearTimers();
+      state.stage = isFinal ? "podium" : "leaderboard";
+      state.paused = false;
+      if (isFinal && window.confetti) {
+        confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+      }
+      persistState(true);
+
+      if (!isFinal && state.config.autoAdvance) {
+        autoPhaseTimer = setTimeout(() => {
+          nextQuestionStep();
+        }, (Number(state.config.leaderboardSec) || 6) * 1000);
+      }
+    }
+
+    function nextQuestionStep() {
+      if (state.qIndex + 1 < state.questions.length) {
+        launchQuestion(state.qIndex + 1);
+      } else {
+        showLeaderboardStage(true);
+      }
+    }
+
+    function returnToLobby() {
+      clearTimers();
+      state.stage = "lobby";
+      state.paused = false;
+      persistState(true);
+    }
+
+    function copyRoomCode() {
+      navigator.clipboard?.writeText(state.roomPin);
+      showToast("تم نسخ كود الغرفة: " + state.roomPin);
+    }
+
+    function copyPlayerInviteLink() {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("role");
+      url.hash = "";
+      navigator.clipboard?.writeText(url.toString());
+      showToast("تم نسخ رابط اللاعبين");
+    }
+
+    // ================= ADMIN MODAL & IMAGE COMPRESSION =================
+    function openAdminModal(tab = "questions") {
+      if (!isHostAuthenticated()) return;
+      populateAdminInputs();
+      switchAdminTab(tab);
+      const modal = document.getElementById("adminModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeAdminModal() {
+      const modal = document.getElementById("adminModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function switchAdminTab(tabName) {
+      document.querySelectorAll(".admin-tab").forEach(btn => {
+        const active = btn.id === `tabBtn-${tabName}`;
+        btn.className = active
+          ? "admin-tab px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-sm"
+          : "admin-tab px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-sm";
+      });
+      ["questions", "branding", "timing", "teams"].forEach(t => {
+        document.getElementById(`adminTab-${t}`).classList.toggle("hidden", t !== tabName);
+      });
+      if (tabName === "questions") renderAdminQuestionsList();
+      if (tabName === "teams") renderAdminTeamsList();
+    }
+
+    function compressImageFile(file, maxWidth = 800, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        if (!file) return reject(new Error("No file"));
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleQuestionImageUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        draftQuestionImg = await compressImageFile(file, 720, 0.7);
+        const prev = document.getElementById("qImagePreview");
+        prev.src = draftQuestionImg;
+        prev.classList.remove("hidden");
+        showToast("تم إرفاق صورة السؤال");
+      } catch (_) {
+        showToast("تعذر قراءة الصورة");
+      }
+      event.target.value = "";
+    }
+
+    function clearQuestionImage() {
+      draftQuestionImg = "";
+      const prev = document.getElementById("qImagePreview");
+      prev.src = "";
+      prev.classList.add("hidden");
+    }
+
+    function toggleQuestionOptionsByType() {
+      const type = document.getElementById("qTypeInput").value;
+      document.getElementById("mcqOptionsBox").classList.toggle("hidden", type === "tf");
+    }
+
+    function clearQuestionForm() {
+      document.getElementById("editQuestionId").value = "";
+      document.getElementById("qFormHeading").textContent = "إضافة سؤال جديد يدوياً";
+      document.getElementById("qTypeInput").value = "mcq";
+      document.getElementById("qTimeInput").value = 25;
+      document.getElementById("qDifficultyInput").value = "متوسط";
+      document.getElementById("qTextInput").value = "";
+      document.getElementById("qOpt0").value = "";
+      document.getElementById("qOpt1").value = "";
+      document.getElementById("qOpt2").value = "";
+      document.getElementById("qOpt3").value = "";
+      document.getElementById("qCorrectInput").value = "0";
+      document.getElementById("qVerseInput").value = "";
+      clearQuestionImage();
+      toggleQuestionOptionsByType();
+    }
+
+    function saveManualQuestion() {
+      const text = (document.getElementById("qTextInput").value || "").trim();
+      if (!text) return showToast("اكتب نص السؤال أولاً");
+
+      const type = document.getElementById("qTypeInput").value;
+      const options = type === "tf"
+        ? ["صح", "خطأ"]
+        : [
+            document.getElementById("qOpt0").value.trim() || "اختيار 1",
+            document.getElementById("qOpt1").value.trim() || "اختيار 2",
+            document.getElementById("qOpt2").value.trim() || "اختيار 3",
+            document.getElementById("qOpt3").value.trim() || "اختيار 4"
+          ];
+
+      const editId = document.getElementById("editQuestionId").value;
+      const qObj = {
+        id: editId || ("q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
+        type,
+        text,
+        options,
+        correct: Math.min(options.length - 1, Math.max(0, Number(document.getElementById("qCorrectInput").value) || 0)),
+        time: Math.max(5, Number(document.getElementById("qTimeInput").value) || 20),
+        difficulty: document.getElementById("qDifficultyInput").value || "متوسط",
+        verse: (document.getElementById("qVerseInput").value || "").trim(),
+        image: draftQuestionImg || ""
+      };
+
+      if (editId) {
+        const idx = state.questions.findIndex(item => item.id === editId);
+        if (idx !== -1) state.questions[idx] = qObj;
+      } else {
+        state.questions.push(qObj);
+      }
+
+      clearQuestionForm();
+      renderAdminQuestionsList();
+      persistState(true);
+      showToast("تم حفظ السؤال بنجاح");
+    }
+
+    function editQuestionById(id) {
+      const q = state.questions.find(item => item.id === id);
+      if (!q) return;
+      document.getElementById("editQuestionId").value = q.id;
+      document.getElementById("qFormHeading").textContent = "تعديل السؤال";
+      document.getElementById("qTypeInput").value = q.type || "mcq";
+      document.getElementById("qTimeInput").value = q.time || 20;
+      document.getElementById("qDifficultyInput").value = q.difficulty || "متوسط";
+      document.getElementById("qTextInput").value = q.text || "";
+      document.getElementById("qOpt0").value = q.options?.[0] || "";
+      document.getElementById("qOpt1").value = q.options?.[1] || "";
+      document.getElementById("qOpt2").value = q.options?.[2] || "";
+      document.getElementById("qOpt3").value = q.options?.[3] || "";
+      document.getElementById("qCorrectInput").value = String(q.correct ?? 0);
+      document.getElementById("qVerseInput").value = q.verse || "";
+      draftQuestionImg = q.image || "";
+      const prev = document.getElementById("qImagePreview");
+      if (draftQuestionImg) {
+        prev.src = draftQuestionImg;
+        prev.classList.remove("hidden");
+      } else {
+        prev.classList.add("hidden");
+      }
+      toggleQuestionOptionsByType();
+    }
+
+    function deleteQuestionById(id) {
+      state.questions = state.questions.filter(item => item.id !== id);
+      renderAdminQuestionsList();
+      persistState(true);
+      showToast("تم حذف السؤال");
+    }
+
+    function renderAdminQuestionsList() {
+      document.getElementById("adminQuestionsCount").textContent = state.questions.length;
+      document.getElementById("adminQuestionsList").innerHTML = state.questions.map((q, idx) => `
+        <div class="p-3 rounded-2xl bg-black/30 border border-white/10 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs text-amber-300 font-bold">#${idx + 1} • ${q.type === "tf" ? "صح/خطأ" : "اختيار من 4"} • ${q.time || 20} ث ${q.image ? "• صورة" : ""}</div>
+            <div class="font-bold text-sm truncate">${q.text}</div>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button type="button" onclick="editQuestionById('${q.id}')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold">تعديل</button>
+            <button type="button" onclick="deleteQuestionById('${q.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 text-xs font-bold">حذف</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // JSON Questions Import & Sample
+    function handleJsonFileUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.questions) ? parsed.questions : null);
+          if (!rawList || !rawList.length) {
+            return showToast("ملف JSON يجب أن يحتوي على مصفوفة أسئلة");
+          }
+
+          const normalized = rawList.map((item, idx) => {
+            const isTf = item.type === "tf" || (Array.isArray(item.options) && item.options.length === 2 && (item.options.includes("صح") || item.options.includes("خطأ")));
+            const opts = isTf
+              ? ["صح", "خطأ"]
+              : (Array.isArray(item.options) && item.options.length >= 2 ? item.options.slice(0, 4) : ["اختيار 1", "اختيار 2", "اختيار 3", "اختيار 4"]);
+            return {
+              id: item.id || ("q_json_" + Date.now() + "_" + idx),
+              type: isTf ? "tf" : "mcq",
+              text: String(item.text || item.question || `سؤال ${idx + 1}`).trim(),
+              options: opts,
+              correct: Math.min(opts.length - 1, Math.max(0, Number(item.correct ?? item.answerIndex ?? 0) || 0)),
+              time: Math.max(5, Number(item.time || item.duration || 20) || 20),
+              difficulty: String(item.difficulty || "متوسط"),
+              verse: String(item.verse || item.reference || "").trim(),
+              image: typeof item.image === "string" ? item.image : ""
+            };
+          });
+
+          state.questions.push(...normalized);
+          renderAdminQuestionsList();
+          persistState(true);
+          showToast(`تم استيراد وتنسيق ${normalized.length} سؤال بنجاح`);
+        } catch (_) {
+          showToast("خطأ في صيغة ملف JSON");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function downloadSampleJson() {
+      const sample = [
+        {
+          type: "mcq",
+          text: "من هو التلميذ الذي أنكر السيد المسيح ثلاث مرات؟",
+          options: ["بطرس", "يوحنا", "أندراوس", "فيليبوس"],
+          correct: 0,
+          time: 20,
+          difficulty: "سهل",
+          verse: "متى 26: 75",
+          image: ""
+        },
+        {
+          type: "tf",
+          text: "تقع مدينة الفرافرة في محافظة الوادي الجديد.",
+          options: ["صح", "خطأ"],
+          correct: 0,
+          time: 15,
+          difficulty: "سهل",
+          verse: "",
+          image: ""
+        }
+      ];
+      const blob = new Blob([JSON.stringify(sample, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "questions-sample.json";
+      a.click();
+    }
+
+    function populateAdminInputs() {
+      const cfg = state.config;
+      document.getElementById("cfgChurchName").value = cfg.churchName || "";
+      document.getElementById("cfgQuizTitle").value = cfg.quizTitle || "";
+      document.getElementById("cfgVerse").value = cfg.verse || "";
+      document.getElementById("cfgTheme").value = cfg.theme || "theme-purple";
+      document.getElementById("cfgAccentGold").value = cfg.accentGold || "#f59e0b";
+      document.getElementById("cfgAccentMain").value = cfg.accentMain || "#8b5cf6";
+      document.getElementById("cfgFontScale").value = cfg.fontScale || 1;
+      document.getElementById("fontScaleVal").textContent = Math.round((cfg.fontScale || 1) * 100) + "%";
+      document.getElementById("cfgOverlayOpacity").value = cfg.overlayOpacity ?? 0.78;
+      document.getElementById("overlayOpacityVal").textContent = Math.round((cfg.overlayOpacity ?? 0.78) * 100) + "%";
+
+      document.getElementById("cfgRevealSec").value = cfg.revealSec ?? 6;
+      document.getElementById("cfgLeaderboardSec").value = cfg.leaderboardSec ?? 6;
+      document.getElementById("cfgAutoAdvance").checked = Boolean(cfg.autoAdvance);
+    }
+
+    async function handleAssetUpload(event, kind) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, kind === "bg" ? 1280 : 400, 0.72);
+        if (kind === "saint") state.config.saintImg = compressed;
+        if (kind === "bg") state.config.bgImg = compressed;
+        if (kind === "logo") state.config.logoImg = compressed;
+        persistState(true);
+        showToast("تم تحديث الصورة");
+      } catch (_) {
+        showToast("تعذر رفع الصورة");
+      }
+      event.target.value = "";
+    }
+
+    function resetAsset(kind) {
+      if (kind === "saint") state.config.saintImg = DEFAULT_ST_MINA_SVG;
+      if (kind === "bg") state.config.bgImg = DEFAULT_CHURCH_BG_URL;
+      if (kind === "logo") state.config.logoImg = "";
+      persistState(true);
+      showToast("تمت الاستعادة");
+    }
+
+    function saveBrandingSettings() {
+      state.config.churchName = (document.getElementById("cfgChurchName").value || "").trim() || "كنيسة الشهيد العظيم مارمينا بالفرافرة";
+      state.config.quizTitle = (document.getElementById("cfgQuizTitle").value || "").trim() || "المسابقات الكنسية التفاعلية";
+      state.config.verse = (document.getElementById("cfgVerse").value || "").trim();
+      state.config.theme = document.getElementById("cfgTheme").value;
+      state.config.accentGold = document.getElementById("cfgAccentGold").value;
+      state.config.accentMain = document.getElementById("cfgAccentMain").value;
+      state.config.fontScale = Number(document.getElementById("cfgFontScale").value) || 1;
+      state.config.overlayOpacity = Number(document.getElementById("cfgOverlayOpacity").value) ?? 0.78;
+      persistState(true);
+      showToast("تم حفظ الهوية والتصميم والألوان");
+    }
+
+    function saveTimingSettings() {
+      state.config.revealSec = Math.max(2, Number(document.getElementById("cfgRevealSec").value) || 6);
+      state.config.leaderboardSec = Math.max(2, Number(document.getElementById("cfgLeaderboardSec").value) || 6);
+      state.config.autoAdvance = document.getElementById("cfgAutoAdvance").checked;
+      persistState(true);
+      showToast("تم حفظ إعدادات الوقت");
+    }
+
+    function renderAdminTeamsList() {
+      document.getElementById("adminTeamsList").innerHTML = state.teams.length
+        ? state.teams.map(t => `
+            <div class="p-3 rounded-2xl bg-black/30 border border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <div class="font-bold">${t.avatar || "✝️"} ${t.name}</div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="adjustTeamScore('${t.id}', -100)" class="px-2.5 py-1 rounded-lg bg-white/10 font-bold text-xs">-100</button>
+                <span class="font-black text-amber-400 px-2">${t.score || 0}</span>
+                <button type="button" onclick="adjustTeamScore('${t.id}', 100)" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-200 font-bold text-xs">+100</button>
+                <button type="button" onclick="removeTeam('${t.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/25 text-rose-200 font-bold text-xs">استبعاد</button>
+              </div>
+            </div>
+          `).join("")
+        : '<div class="text-sm text-slate-400">لا توجد فرق مسجلة حالياً.</div>';
+    }
+
+    function adjustTeamScore(id, delta) {
+      const team = state.teams.find(t => t.id === id);
+      if (!team) return;
+      team.score = Math.max(0, (team.score || 0) + delta);
+      renderAdminTeamsList();
+      persistState(true);
+    }
+
+    function removeTeam(id) {
+      state.teams = state.teams.filter(t => t.id !== id);
+      renderAdminTeamsList();
+      persistState(true);
+    }
+
+    function resetScoresAndRestart() {
+      clearTimers();
+      state.teams.forEach(t => {
+        t.score = 0;
+        t.lastAnswer = null;
+        t.lastTimeSec = null;
+        t.lastPoints = 0;
+      });
+      state.qIndex = 0;
+      state.stage = "lobby";
+      state.paused = false;
+      renderAdminTeamsList();
+      persistState(true);
+      showToast("تم تصفير النقاط والعودة للوبي");
+    }
+
+    function exportBackupJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `marmina-quiz-backup-${state.roomPin}.json`;
+      a.click();
+    }
+
+    function importBackupJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          state = { ...createInitialState(), ...parsed };
+          persistState(true);
+          renderAdminQuestionsList();
+          renderAdminTeamsList();
+          showToast("تم استعادة النسخة الاحتياطية");
+        } catch (_) {
+          showToast("ملف النسخة الاحتياطية غير صالح");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    // ================= EXIT MODAL =================
+    function openExitModal() {
+      const m = document.getElementById("exitModal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeExitModal() {
+      const m = document.getElementById("exitModal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function confirmExit() {
+      sessionStorage.removeItem("marmina_host_auth");
+      sessionStorage.removeItem("marmina_team_status");
+      closeExitModal();
+      renderCurrentRoleView();
+      showToast("تم الخروج");
+    }
+
+    // Boot
+    applyBrandingToDom();
+    renderCurrentRoleView();
+    initMqtt();
+  </script>
+</body>
+</html>
